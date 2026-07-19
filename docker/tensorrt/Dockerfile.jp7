@@ -1,0 +1,48 @@
+# syntax=docker/dockerfile:1.6
+
+# Frigate for NVIDIA Jetson Orin on JetPack 7.2 (L4T r39.2, CUDA 13.2, TRT 10.16, Ubuntu 24.04)
+#
+# Differences from Dockerfile.arm64 (the jp5/jp6 build):
+# - Detection runs through the ONNX detector with the onnxruntime-gpu TensorRT EP
+#   (wheel built for sm_87/cp311 by straga/jetson-jp7-onnxruntime). The classic
+#   tensorrt_demos/libyolo engine pipeline is dropped — its API predates TRT 10.
+# - ffmpeg is NVIDIA's prebuilt 8.0.1-nvidia from the jetson/ffmpeg apt repo
+#   (NVDEC), not the hand-compiled nvmpi build.
+ARG DEBIAN_FRONTEND=noninteractive
+ARG BASE_IMAGE
+
+FROM deps AS frigate-tensorrt
+ARG DEBIAN_FRONTEND
+
+# Disable S6 Global timeout
+ENV S6_CMD_WAIT_FOR_SERVICES_MAXTIME=0
+
+HEALTHCHECK --start-period=600s --start-interval=5s --interval=15s --timeout=5s --retries=3 \
+    CMD curl --fail --silent --show-error http://127.0.0.1:5000/api/version || exit 1
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends python-is-python3 ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+# NVIDIA prebuilt ffmpeg 8.0.1 (Jetson NVDEC); exposed to Frigate as version "jetson"
+RUN echo "deb https://repo.download.nvidia.com/jetson/ffmpeg r39.2 main" > /etc/apt/sources.list.d/nvidia-ffmpeg.list \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends ffmpeg \
+    && mkdir -p /usr/lib/ffmpeg/jetson/bin \
+    && ln -sf /usr/bin/ffmpeg /usr/lib/ffmpeg/jetson/bin/ffmpeg \
+    && ln -sf /usr/bin/ffprobe /usr/lib/ffmpeg/jetson/bin/ffprobe \
+    && rm -rf /var/lib/apt/lists/*
+ENV DEFAULT_FFMPEG_VERSION="jetson"
+ENV INCLUDED_FFMPEG_VERSIONS="${DEFAULT_FFMPEG_VERSION}:${INCLUDED_FFMPEG_VERSIONS}"
+
+# onnxruntime-gpu built for sm_87 / CUDA 13.2 / TRT 10.16 / cp311
+RUN --mount=type=bind,source=docker/tensorrt/jp7-wheels,target=/deps/jp7-wheels \
+    pip3 uninstall -y onnxruntime \
+    && pip3 install -U /deps/jp7-wheels/*.whl \
+    && ldconfig
+
+WORKDIR /opt/frigate/
+COPY --from=rootfs / /
+
+# Fixes "cannot allocate memory in static TLS block" on aarch64
+ENV LD_PRELOAD=/usr/lib/aarch64-linux-gnu/libstdc++.so.6
