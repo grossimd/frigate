@@ -16,7 +16,7 @@ port, validated end-to-end on an AGX Orin 64 GB with a live 2560×1920 H.264 RTS
 | onnxruntime-gpu 1.23.0 TensorRT EP (real session) | OK |
 | Live camera, YOLOv9-t 320 via `onnx` detector | **~10 ms inference**, GPU 29–44 % |
 | Hardware decode `h264_nvv4l2dec` (NVDEC, ffmpeg 8.0.1-nvidia) | OK, 5 fps steady |
-| Image size | 33.6 GB on the dev base; ~13 GB on the runtime base (`-slim`) |
+| Image size | 33.6 GB on the dev base; **15.9 GB** on the runtime base (`-slim`), same 10 ms inference |
 
 ## Architecture — what differs from the jp5/jp6 images
 
