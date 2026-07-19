@@ -14,6 +14,7 @@ variable "BASE_HOOK" {
   # noble-safe deadsnakes setup: apt-key is gone in Ubuntu 24.04, use signed-by
   default = <<EOT
 if grep -iq "ubuntu" /etc/os-release; then
+  apt-mark manual $(apt-mark showauto) 2>/dev/null || true
   sed -i "s/^Types: deb$/Types: deb deb-src/" /etc/apt/sources.list.d/ubuntu.sources 2>/dev/null || true
   . /etc/os-release
   apt-get update
