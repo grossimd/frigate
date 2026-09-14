@@ -27,7 +27,7 @@ RUN apt-get update \
 # NVIDIA prebuilt ffmpeg 8.0.1 (Jetson NVDEC); exposed to Frigate as version "jetson"
 RUN echo "deb https://repo.download.nvidia.com/jetson/ffmpeg r39.2 main" > /etc/apt/sources.list.d/nvidia-ffmpeg.list \
     && apt-get update \
-    && apt-get install -y --no-install-recommends ffmpeg libegl1 libgles2 \
+    && apt-get install -y --no-install-recommends ffmpeg=7:8.0.1-nvidia libegl1 libgles2 \
     && mkdir -p /usr/lib/ffmpeg/jetson/bin \
     && ln -sf /usr/bin/ffmpeg /usr/lib/ffmpeg/jetson/bin/ffmpeg \
     && ln -sf /usr/bin/ffprobe /usr/lib/ffmpeg/jetson/bin/ffprobe \
