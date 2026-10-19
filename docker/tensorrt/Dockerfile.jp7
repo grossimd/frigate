@@ -24,10 +24,16 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends python-is-python3 ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
-# NVIDIA prebuilt ffmpeg 8.0.1 (Jetson NVDEC); exposed to Frigate as version "jetson"
-RUN echo "deb https://repo.download.nvidia.com/jetson/ffmpeg r39.2 main" > /etc/apt/sources.list.d/nvidia-ffmpeg.list \
-    && apt-get update \
-    && apt-get install -y --no-install-recommends ffmpeg=7:8.0.1-nvidia libegl1 libgles2 \
+# Self-built ffmpeg 8.0.1 for Frigate on JetPack 7.2 (port fix #10), exposed as "jetson".
+# Built from NVIDIA's R39.2 ffmpeg source (keeps h264/hevc_nvv4l2dec HW decode) but with
+# network, RTSP/SDP/RTP (de)mux, swscale, gnutls and AAC/g711 RE-ENABLED (NVIDIA's packaged
+# build strips them, breaking all RTSP input), plus libopenh264 for software H264 encode.
+# Self-contained: no dependency on the jetson/ffmpeg apt repo. See BUILD-JP7.md.
+RUN --mount=type=bind,source=docker/tensorrt/jp7-ffmpeg,target=/deps/jp7-ffmpeg \
+    apt-get update \
+    && apt-get install -y --no-install-recommends \
+        libegl1 libgles2 libopenh264-7 libopus0 libvorbis0a libvorbisenc2 libgnutls30t64 \
+    && dpkg -i /deps/jp7-ffmpeg/ffmpeg_8.0.1-nvidia1frigate1_arm64.deb \
     && mkdir -p /usr/lib/ffmpeg/jetson/bin \
     && ln -sf /usr/bin/ffmpeg /usr/lib/ffmpeg/jetson/bin/ffmpeg \
     && ln -sf /usr/bin/ffprobe /usr/lib/ffmpeg/jetson/bin/ffprobe \
